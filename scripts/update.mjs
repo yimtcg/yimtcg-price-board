@@ -105,8 +105,12 @@ async function fetchListings() {
   const include = config.shopTitleInclude ? re(config.shopTitleInclude) : null;
   const exclude = config.shopTitleExclude ? re(config.shopTitleExclude) : null;
   const out = [];
+  // Only read the store collection named in config.json (your Booster Packs page); falls back to the whole store.
+  const base = config.shopCollection
+    ? `https://${config.shopDomain}/collections/${config.shopCollection}/products.json`
+    : `https://${config.shopDomain}/products.json`;
   for (let page = 1; page <= 40; page++) {
-    const data = await get(`https://${config.shopDomain}/products.json?limit=250&page=${page}`);
+    const data = await get(`${base}?limit=250&page=${page}`);
     const products = data?.products ?? [];
     if (!products.length) break;
     for (const p of products) {
@@ -143,13 +147,19 @@ function packCount(title) {
 }
 
 // ---------- 3. matching ----------
-const STOP = new Set(["pokemon", "pokémon", "tcg", "booster", "pack", "packs", "sealed", "english", "rip", "ship", "and", "the", "single", "x", "1", "new", "live", "stream", "pk"]);
+const STOP = new Set(["pokemon", "tcg", "booster", "pack", "sealed", "english", "rip", "ship", "and", "the", "single",
+  "x", "1", "new", "live", "stream", "pk", "box", "fresh", "sleeved"]);
+// Lowercase words, minus filler words, with a trailing "s" dropped so "Evolutions" == "Evolution".
 function tokens(s) {
   return new Set(
     s.toLowerCase().replace(/&/g, " and ").replace(/é/g, "e").replace(/[^a-z0-9]+/g, " ")
-      .split(" ").filter((t) => t && !STOP.has(t))
+      .split(" ").map((t) => (t.length > 3 && t.endsWith("s") && !t.endsWith("ss") ? t.slice(0, -1) : t))
+      .filter((t) => t && !STOP.has(t))
   );
 }
+const isSleeved = (s) => /sleeved/i.test(s);
+// "SV08: Surging Sparks" -> "Surging Sparks" (drop the set code before a colon).
+const setWords = (set) => set.replace(/^[A-Za-z0-9.]+:\s*/, "");
 function dice(a, b) {
   if (!a.size || !b.size) return 0;
   let n = 0; for (const t of a) if (b.has(t)) n++;
@@ -158,7 +168,7 @@ function dice(a, b) {
 
 function matchListings(listings, packs) {
   const byId = new Map(packs.map((p) => [p.id, p]));
-  const packTokens = packs.map((p) => ({ p, t: tokens(p.name) }));
+  const packTokens = packs.map((p) => ({ p, t: tokens(p.name), ts: tokens(p.name + " " + setWords(p.set)) }));
   const matched = [], unmatched = [];
   for (const l of listings) {
     if (mapping[l.handle] != null) {
@@ -166,7 +176,11 @@ function matchListings(listings, packs) {
       if (p) { matched.push({ ...l, packId: p.id, matchType: "pinned", matchScore: 1 }); continue; }
     }
     const lt = tokens(l.title);
-    const ranked = packTokens.map(({ p, t }) => ({ p, s: dice(lt, t) }))
+    const sleeved = isSleeved(l.title);
+    // Score against the pack name alone and against pack name + set name; keep the better one.
+    // A sleeved listing only matches a sleeved pack, and an unsleeved one only an unsleeved pack.
+    const ranked = packTokens.filter(({ p }) => isSleeved(p.name) === sleeved)
+      .map(({ p, t, ts }) => ({ p, s: Math.max(dice(lt, t), dice(lt, ts)) }))
       .filter((x) => x.s > 0)
       .sort((a, b) => b.s - a.s || (b.p.market != null) - (a.p.market != null) || a.p.name.length - b.p.name.length);
     const best = ranked[0];
