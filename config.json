@@ -8,6 +8,7 @@
   "packNameExclude": "art bundle|\\bcase\\b|display|\\bbox\\b|bundle|blister|code card|\\blot\\b|\\[set of",
   "historyDays": 120,
   "shopCollection": "art-sets-4-packs",
+  "inStockOnly": true,
   "shopTitleInclude": "",
   "shopTitleExclude": "repack|rawdawg|rtrd|insurance|keclo",
   "pricing": {
