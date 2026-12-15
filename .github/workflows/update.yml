@@ -52,6 +52,14 @@ jobs:
           git pull --rebase -X theirs origin main   # pick up any edits made while this ran
           git push
 
+      - name: Set dashboard password
+        env:
+          PW: ${{ secrets.DASHBOARD_PASSWORD }}
+        run: |
+          if [ -n "$PW" ]; then
+            printf '{"hash":"%s"}' "$(printf '%s' "yimtcg:$PW" | sha256sum | cut -d' ' -f1)" > site/auth.json
+          fi
+
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
