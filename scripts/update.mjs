@@ -119,6 +119,7 @@ async function fetchListings() {
       if (!pinned && include && !include.test(p.title)) continue;
       if (!pinned && exclude && exclude.test(p.title)) continue;
       const variants = p.variants ?? [];
+      if (config.inStockOnly && !variants.some((x) => x.available)) continue; // skip sold-out listings
       const v = variants.find((x) => x.available) || variants[0];
       if (!v) continue;
       const qty = packCount(`${p.title} ${variants.length > 1 ? v.title : ""}`);
