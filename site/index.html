@@ -80,14 +80,26 @@
   #tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--axis);
          border-radius: 6px; padding: 6px 8px; font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.15); display: none; z-index: 20;
          font-variant-numeric: tabular-nums; }
+  #gate { position: fixed; inset: 0; background: var(--page); z-index: 50; display: none; align-items: center; justify-content: center; }
+  #gate form { background: var(--surface); border: 1px solid var(--grid); border-radius: 12px; padding: 28px; width: min(340px, 90vw); }
+  #gate h2 { margin: 0 0 4px; font-size: 18px; } #gate p { margin: 0 0 16px; color: var(--ink-2); font-size: 13px; }
+  #gate input { width: 100%; margin-bottom: 10px; } #gate button { width: 100%; padding: 8px; border: 0; border-radius: 6px;
+    background: var(--accent); color: var(--surface); font: inherit; font-weight: 600; cursor: pointer; }
+  #gate .err { color: var(--critical); font-size: 12.5px; min-height: 16px; margin: 0 0 6px; }
+  .lock { color: var(--ink-2); font-size: 12.5px; margin-left: 10px; }
   @media (max-width: 760px) { .kpis { grid-template-columns: repeat(2, 1fr); } input[type=search] { width: 100%; } .facts { grid-template-columns: repeat(2,1fr); } }
 </style>
 </head>
 <body>
+<div id="gate"><form id="gateForm">
+  <h2>Pack Price Board</h2><p>Enter the password to continue.</p>
+  <input type="password" id="gatePw" autocomplete="current-password" placeholder="Password" required>
+  <div class="err" id="gateErr"></div><button type="submit">Unlock</button>
+</form></div>
 <div class="wrap">
   <header>
     <h1>Pack Price Board</h1>
-    <div class="sub" id="sub">Loading…</div>
+    <div class="sub"><span id="sub">Loading…</span><a href="#" class="lock" id="lockBtn" style="display:none">Lock</a></div>
   </header>
 
   <div class="controls">
@@ -126,8 +138,27 @@
   const state = { tab: "listings", q: "", statusFilter: null, sort: { listings: ["priority", "asc"], market: ["published", "desc"] } };
   const S = {}; // settings
 
+  // ---------- password gate ----------
+  // The daily GitHub run writes auth.json (a SHA-256 of the DASHBOARD_PASSWORD secret) next to this page.
+  // No auth.json = no password set = page opens normally.
+  const sha256 = async (t) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))]
+    .map((b) => b.toString(16).padStart(2, "0")).join("");
+  fetch("auth.json", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((auth) => {
+    if (!auth || !auth.hash) return start();
+    $("#lockBtn").style.display = "";
+    $("#lockBtn").onclick = (e) => { e.preventDefault(); store.set("pbAuth", null); location.reload(); };
+    if (store.get("pbAuth", null) === auth.hash) return start();
+    $("#gate").style.display = "flex"; $("#gatePw").focus();
+    $("#gateForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const h = await sha256("yimtcg:" + $("#gatePw").value);
+      if (h === auth.hash) { store.set("pbAuth", h); $("#gate").style.display = "none"; start(); }
+      else { $("#gateErr").textContent = "Wrong password."; $("#gatePw").select(); }
+    };
+  });
+
   // ---------- load ----------
-  Promise.all([
+  function start() { Promise.all([
     fetch("data/latest.json", { cache: "no-store" }).then((r) => r.json()),
     fetch("data/history.json", { cache: "no-store" }).then((r) => r.json()).catch(() => ({ days: {} })),
   ]).then(([latest, history]) => {
@@ -150,7 +181,7 @@
     $("#sub").textContent = `TCGplayer market prices via TCGCSV vs. ${DATA.shopDomain} · updated ${upd.toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
     $("#foot").innerHTML = `Market = TCGplayer market price (recent sales). Low = cheapest current listing. Margin = your price per pack after Shopify fees (${S.feePct}% + $${S.feeFixed.toFixed(2)}) minus what it would cost to replace the pack at market. History holds ${dates.length} day${dates.length === 1 ? "" : "s"}.`;
     render();
-  }).catch((e) => { $("#sub").textContent = "Couldn't load data/latest.json — has the daily update run yet?"; console.error(e); });
+  }).catch((e) => { $("#sub").textContent = "Couldn't load data/latest.json — has the daily update run yet?"; console.error(e); }); }
 
   // ---------- derived values ----------
   function evalListing(l) {
