@@ -1,5 +1,4 @@
 {
   "_help": "Pin a Shopify product handle to a TCGplayer productId when auto-matching gets it wrong. Use null to ignore a product. Find productIds in the dashboard's Market tab (shown under each pack name).",
-  "example-shopify-handle": 123456,
-  "some-product-to-ignore": null
+  "30th-celebration-classic-collection-pack-rip-ship": null
 }

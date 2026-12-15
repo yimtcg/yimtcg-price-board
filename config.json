@@ -1,15 +1,15 @@
 {
   "shopDomain": "yimtcg.com",
   "userAgent": "YimTCGPriceBoard/1.0",
-
   "tcgcsvCategories": [
     3
   ],
   "packNameInclude": "booster pack",
   "packNameExclude": "art bundle|\\bcase\\b|display|\\bbox\\b|bundle|blister|code card|\\blot\\b|\\[set of",
   "historyDays": 120,
-  "shopTitleInclude": "pack",
-  "shopTitleExclude": "repack|rawdawg|club rtrd|insurance|mystery|blind|\\bbox\\b|bundle|\\betb\\b|elite trainer|collection|\\btins?\\b",
+  "shopCollection": "art-sets-4-packs",
+  "shopTitleInclude": "",
+  "shopTitleExclude": "repack|rawdawg|rtrd|insurance|keclo",
   "pricing": {
     "buyRatio": 0.75,
     "sellRatio": 1.1,
