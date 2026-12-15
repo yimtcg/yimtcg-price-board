@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Yim TCG · Pack Price Board</title>
+<style>
+  :root {
+    --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666;
+    --grid: #e7e7e7; --axis: #c2c2c2; --series-1: #257de0; --series-2: #eb6834;
+    --good: #0aac23; --good-text: #006c10; --warning: #fbb315; --critical: #d52a2a;
+    --row-hover: #f3f6fb; --chip: #f0f0f0; --accent: #191919;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
+      --grid: #303030; --axis: #474747; --series-1: #338ced; --series-2: #f07b4a;
+      --good: #0aac23; --good-text: #53c556; --warning: #fbb315; --critical: #ef5350;
+      --row-hover: #222831; --chip: #262626; --accent: #efefef;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink);
+         font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 24px 20px 60px; }
+  header h1 { font-size: 22px; margin: 0 0 2px; letter-spacing: -0.01em; }
+  header .sub { color: var(--ink-2); font-size: 13px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin: 18px 0 14px; }
+  .controls label { color: var(--ink-2); font-size: 13px; display: flex; align-items: center; gap: 6px; }
+  .controls input[type=number] { width: 64px; }
+  input, select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--axis);
+                  border-radius: 6px; padding: 5px 8px; }
+  input[type=search] { width: 240px; }
+  .spacer { flex: 1; }
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .kpi { background: var(--surface); border: 1px solid var(--grid); border-radius: 10px; padding: 12px 14px; cursor: pointer; }
+  .kpi .v { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .kpi .l { color: var(--ink-2); font-size: 12.5px; display: flex; align-items: center; gap: 6px; }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--grid); margin-bottom: 0; }
+  .tab { background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 12px; font: inherit;
+         color: var(--ink-2); cursor: pointer; }
+  .tab[aria-selected=true] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
+  .card { background: var(--surface); border: 1px solid var(--grid); border-top: 0; border-radius: 0 0 10px 10px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+  th { font-size: 12px; font-weight: 600; color: var(--ink-2); position: sticky; top: 0; background: var(--surface);
+       cursor: pointer; user-select: none; }
+  th[data-sort-dir=asc]::after { content: " ↑"; } th[data-sort-dir=desc]::after { content: " ↓"; }
+  th.l, td.l { text-align: left; }
+  tbody tr { cursor: pointer; } tbody tr:hover { background: var(--row-hover); }
+  td .name { font-weight: 500; white-space: normal; min-width: 220px; display: block; }
+  td .meta { color: var(--ink-2); font-size: 12px; white-space: normal; }
+  td a { color: inherit; }
+  .muted { color: var(--ink-2); }
+  .pos { color: var(--good-text); } .neg { color: var(--critical); }
+  .status { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+  .dot.good { background: var(--good); } .dot.warn { background: var(--warning); } .dot.crit { background: var(--critical); }
+  .dot.none { background: var(--axis); }
+  .chip { display: inline-block; background: var(--chip); border-radius: 4px; padding: 1px 6px; font-size: 11.5px; color: var(--ink-2); }
+  .empty { padding: 30px; text-align: center; color: var(--ink-2); }
+  .note { color: var(--ink-2); font-size: 12.5px; margin: 10px 2px; }
+  .spark { display: block; }
+  code { font-size: 12px; background: var(--chip); padding: 1px 5px; border-radius: 4px; }
+  /* detail drawer */
+  .backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: none; z-index: 10; }
+  .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(720px, 100%); background: var(--surface);
+            border-left: 1px solid var(--grid); z-index: 11; padding: 22px; overflow-y: auto; display: none; }
+  .open .backdrop, .open .drawer { display: block; }
+  .drawer h2 { margin: 0 0 2px; font-size: 18px; }
+  .drawer .close { position: absolute; top: 14px; right: 16px; background: none; border: 0; font-size: 22px; color: var(--ink-2); cursor: pointer; }
+  .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 16px 0; }
+  .fact { border: 1px solid var(--grid); border-radius: 8px; padding: 8px 10px; }
+  .fact .l { color: var(--ink-2); font-size: 12px; } .fact .v { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .legend { display: flex; gap: 16px; color: var(--ink-2); font-size: 12.5px; margin: 6px 0; flex-wrap: wrap; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .swatch { width: 16px; height: 0; border-top: 2px solid; display: inline-block; }
+  .swatch.dash { border-top-style: dashed; }
+  #tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--axis);
+         border-radius: 6px; padding: 6px 8px; font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.15); display: none; z-index: 20;
+         font-variant-numeric: tabular-nums; }
+  @media (max-width: 760px) { .kpis { grid-template-columns: repeat(2, 1fr); } input[type=search] { width: 100%; } .facts { grid-template-columns: repeat(2,1fr); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Pack Price Board</h1>
+    <div class="sub" id="sub">Loading…</div>
+  </header>
+
+  <div class="controls">
+    <label>Buy at ≤ <input type="number" id="buyPct" min="10" max="150" step="1"> % of market</label>
+    <label>Sell at <input type="number" id="sellPct" min="50" max="300" step="1"> % of market</label>
+    <label>Flag if above market by <input type="number" id="overPct" min="0" max="200" step="1"> %</label>
+    <span class="spacer"></span>
+    <input type="search" id="q" placeholder="Search packs or sets…">
+  </div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" data-tab="listings" aria-selected="true">My listings</button>
+    <button class="tab" role="tab" data-tab="market" aria-selected="false">Market · all packs</button>
+    <button class="tab" role="tab" data-tab="unmatched" aria-selected="false">Unmatched</button>
+  </div>
+  <div class="card"><div id="view"></div></div>
+  <p class="note" id="foot"></p>
+</div>
+
+<div class="backdrop" id="backdrop"></div>
+<aside class="drawer" id="drawer" aria-label="Pack detail"></aside>
+<div id="tip"></div>
+
+<script>
+(() => {
+  const $ = (s, el = document) => el.querySelector(s);
+  const money = (n) => n == null || isNaN(n) ? "—" : (n < 0 ? "−$" : "$") + Math.abs(n).toFixed(2);
+  const pct = (n, signed = true) => n == null || isNaN(n) ? "—" : (signed && n > 0 ? "+" : "") + n.toFixed(1) + "%";
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const store = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+                  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+
+  let DATA, HIST = {}, packById = new Map(), listingByPack = new Map();
+  const state = { tab: "listings", q: "", statusFilter: null, sort: { listings: ["priority", "asc"], market: ["published", "desc"] } };
+  const S = {}; // settings
+
+  // ---------- load ----------
+  Promise.all([
+    fetch("data/latest.json", { cache: "no-store" }).then((r) => r.json()),
+    fetch("data/history.json", { cache: "no-store" }).then((r) => r.json()).catch(() => ({ days: {} })),
+  ]).then(([latest, history]) => {
+    DATA = latest;
+    const dates = Object.keys(history.days).sort();
+    for (const d of dates) for (const [id, v] of Object.entries(history.days[d])) (HIST[id] ||= []).push([d, v]);
+    for (const p of DATA.packs) packById.set(p.id, p);
+    for (const l of DATA.listings) { const arr = listingByPack.get(l.packId) || []; arr.push(l); listingByPack.set(l.packId, arr); }
+    const cfg = DATA.pricing || {};
+    S.buyPct = store.get("buyPct", Math.round((cfg.buyRatio ?? 0.75) * 100));
+    S.sellPct = store.get("sellPct", Math.round((cfg.sellRatio ?? 1.1) * 100));
+    S.overPct = store.get("overPct", cfg.overpricedPct ?? 20);
+    S.underPct = cfg.underpricedPct ?? -5;
+    S.feePct = cfg.shopifyFeePct ?? 2.9; S.feeFixed = cfg.shopifyFeeFixed ?? 0.3;
+    for (const k of ["buyPct", "sellPct", "overPct"]) {
+      const el = $("#" + k); el.value = S[k];
+      el.addEventListener("input", () => { const v = Number(el.value); if (!isNaN(v)) { S[k] = v; store.set(k, v); render(); } });
+    }
+    const upd = new Date(DATA.generatedAt);
+    $("#sub").textContent = `TCGplayer market prices via TCGCSV vs. ${DATA.shopDomain} · updated ${upd.toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
+    $("#foot").innerHTML = `Market = TCGplayer market price (recent sales). Low = cheapest current listing. Margin = your price per pack after Shopify fees (${S.feePct}% + $${S.feeFixed.toFixed(2)}) minus what it would cost to replace the pack at market. History holds ${dates.length} day${dates.length === 1 ? "" : "s"}.`;
+    render();
+  }).catch((e) => { $("#sub").textContent = "Couldn't load data/latest.json — has the daily update run yet?"; console.error(e); });
+
+  // ---------- derived values ----------
+  function evalListing(l) {
+    const p = packById.get(l.packId) || {};
+    const m = p.market;
+    const gap = m ? ((l.pricePerPack - m) / m) * 100 : null;
+    let status = "none";
+    if (gap != null) status = gap < S.underPct ? "low" : gap > S.overPct ? "high" : "ok";
+    const net = l.pricePerPack * (1 - S.feePct / 100) - S.feeFixed / (l.packsPerListing || 1);
+    return { ...l, pack: p, market: m, gap, status,
+      suggested: m ? m * S.sellPct / 100 : null, buyUnder: m ? m * S.buyPct / 100 : null,
+      margin: m ? net - m : null,
+      priority: { low: 0, high: 1, ok: 2, none: 3 }[status] * 1000 - Math.abs(gap ?? 0) };
+  }
+  const STATUS = {
+    low:  { cls: "crit", label: "Below market", icon: "▼" },
+    high: { cls: "warn", label: "Above range",  icon: "▲" },
+    ok:   { cls: "good", label: "In range",     icon: "✓" },
+    none: { cls: "none", label: "No market data", icon: "–" },
+  };
+  const statusCell = (s) => `<span class="status"><span class="dot ${STATUS[s].cls}"></span>${STATUS[s].icon} ${STATUS[s].label}</span>`;
+  const matches = (q, ...fields) => !q || fields.some((f) => String(f || "").toLowerCase().includes(q));
+
+  // ---------- render ----------
+  function render() {
+    const rows = DATA.listings.map(evalListing);
+    const counts = { low: 0, high: 0, ok: 0, none: 0 }; rows.forEach((r) => counts[r.status]++);
+    $("#kpis").innerHTML = [
+      ["Listings tracked", rows.length, null, null],
+      ["Below market", counts.low, "crit", "low"],
+      ["Above your range", counts.high, "warn", "high"],
+      ["Unmatched listings", DATA.unmatched.length, "none", "unmatched"],
+    ].map(([l, v, cls, key]) => `<div class="kpi" data-key="${key || ""}"><div class="l">${cls ? `<span class="dot ${cls}"></span>` : ""}${l}</div><div class="v">${v}</div></div>`).join("");
+    document.querySelectorAll(".kpi").forEach((k) => k.onclick = () => {
+      const key = k.dataset.key;
+      if (key === "unmatched") return setTab("unmatched");
+      state.statusFilter = key && state.statusFilter !== key ? key : null; setTab("listings");
+    });
+    document.querySelectorAll(".tab").forEach((t) => {
+      t.setAttribute("aria-selected", t.dataset.tab === state.tab);
+      if (t.dataset.tab === "unmatched") t.textContent = `Unmatched (${DATA.unmatched.length})`;
+    });
+    if (state.tab === "listings") renderListings(rows);
+    else if (state.tab === "market") renderMarket();
+    else renderUnmatched();
+  }
+
+  function sortRows(rows, key, dir) {
+    const m = dir === "asc" ? 1 : -1;
+    return rows.sort((a, b) => {
+      const x = a[key], y = b[key];
+      if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1;
+      return (typeof x === "string" ? x.localeCompare(y) : x - y) * m;
+    });
+  }
+  function header(cols, tab) {
+    const [sk, sd] = state.sort[tab];
+    return "<thead><tr>" + cols.map(([key, label, cls]) =>
+      `<th class="${cls || ""}" ${key ? `data-key="${key}"` : 'style="cursor:default"'} ${key && key === sk ? `data-sort-dir="${sd}"` : ""}>${label}</th>`).join("") + "</tr></thead>";
+  }
+  function wireTable(tab) {
+    document.querySelectorAll("#view th[data-key]").forEach((th) => th.onclick = () => {
+      const [sk, sd] = state.sort[tab];
+      state.sort[tab] = [th.dataset.key, sk === th.dataset.key && sd === "desc" ? "asc" : "desc"]; render();
+    });
+    document.querySelectorAll("#view tbody tr[data-id]").forEach((tr) => {
+      tr.onclick = (e) => { if (e.target.closest("a")) return; openDetail(Number(tr.dataset.id)); };
+    });
+    wireSparks();
+  }
+
+  function renderListings(all) {
+    const q = state.q;
+    let rows = all.filter((r) => matches(q, r.title, r.pack.name, r.pack.set) && (!state.statusFilter || r.status === state.statusFilter));
+    rows = sortRows(rows, ...state.sort.listings);
+    const cols = [["title", "Your listing", "l"], ["pricePerPack", "Your price / pack"], ["market", "Market"], ["gap", "vs market"],
+      ["suggested", `Sell at (${S.sellPct}%)`], ["buyUnder", `Buy ≤ (${S.buyPct}%)`], ["margin", "Margin / pack"],
+      ["change30", "30-day trend", "l"], ["priority", "Status", "l"]];
+    const filt = state.statusFilter ? `<p class="note" style="margin:10px 12px">Showing only <b>${STATUS[state.statusFilter].label}</b> · <a href="#" id="clr">show all</a></p>` : "";
+    $("#view").innerHTML = filt + (rows.length ? `<table>${header(cols, "listings")}<tbody>${rows.map((r) => `
+      <tr data-id="${r.packId}">
+        <td class="l"><span class="name"><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title)}</a></span>
+          <span class="meta">${esc(r.pack.name || "")} · ${esc(r.pack.set || "")}${r.matchType === "auto" && r.matchScore < 1 ? ` <span class="chip" title="Auto-matched; pin it in mapping.json if wrong">auto-match</span>` : ""}${r.packsPerListing > 1 ? ` <span class="chip">${r.packsPerListing}-pack listing · ${money(r.price)}</span>` : ""}${r.available ? "" : ` <span class="chip">sold out</span>`}</span></td>
+        <td>${money(r.pricePerPack)}</td>
+        <td>${money(r.market)}<div class="meta" style="white-space:nowrap">low ${money(r.pack.low)}</div></td>
+        <td class="${r.gap > 0 ? "pos" : r.gap < 0 ? "neg" : ""}">${pct(r.gap)}</td>
+        <td>${money(r.suggested)}</td>
+        <td>${money(r.buyUnder)}</td>
+        <td class="${r.margin > 0 ? "pos" : r.margin < 0 ? "neg" : ""}">${money(r.margin)}</td>
+        <td class="l">${trendCell(r.packId, r.pack.change30)}</td>
+        <td class="l">${statusCell(r.status)}</td>
+      </tr>`).join("")}</tbody></table>` : `<div class="empty">No listings match.</div>`);
+    const clr = $("#clr"); if (clr) clr.onclick = (e) => { e.preventDefault(); state.statusFilter = null; render(); };
+    wireTable("listings");
+  }
+
+  function renderMarket() {
+    const q = state.q;
+    let rows = DATA.packs.filter((p) => matches(q, p.name, p.set, p.setAbbr, p.id)).map((p) => {
+      const mine = (listingByPack.get(p.id) || [])[0];
+      return { ...p, buyUnder: p.market ? p.market * S.buyPct / 100 : null, sellAt: p.market ? p.market * S.sellPct / 100 : null,
+               mine: mine ? mine.pricePerPack : null };
+    });
+    rows = sortRows(rows, ...state.sort.market);
+    const cols = [["name", "Pack", "l"], ["published", "Released", "l"], ["market", "Market"], ["low", "Low listing"],
+      ["change7", "7d"], ["change30", "30d"], ["buyUnder", `Buy ≤ (${S.buyPct}%)`], ["sellAt", `Sell at (${S.sellPct}%)`],
+      ["mine", "Your price"], ["", "Trend", "l"]];
+    $("#view").innerHTML = rows.length ? `<table>${header(cols, "market")}<tbody>${rows.map((p) => `
+      <tr data-id="${p.id}">
+        <td class="l"><span class="name"><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.name)}</a>${p.presale ? ` <span class="chip">presale</span>` : ""}</span>
+          <span class="meta">${esc(p.set)} · id ${p.id}</span></td>
+        <td class="l muted">${p.published || "—"}</td>
+        <td>${money(p.market)}</td><td class="muted">${money(p.low)}</td>
+        <td class="${p.change7 > 0 ? "pos" : p.change7 < 0 ? "neg" : ""}">${pct(p.change7)}</td>
+        <td class="${p.change30 > 0 ? "pos" : p.change30 < 0 ? "neg" : ""}">${pct(p.change30)}</td>
+        <td>${money(p.buyUnder)}</td><td>${money(p.sellAt)}</td>
+        <td>${p.mine != null ? money(p.mine) : `<span class="muted">not listed</span>`}</td>
+        <td class="l">${trendCell(p.id, null)}</td>
+      </tr>`).join("")}</tbody></table>` : `<div class="empty">No packs match.</div>`;
+    wireTable("market");
+  }
+
+  function renderUnmatched() {
+    const rows = DATA.unmatched.filter((u) => matches(state.q, u.title));
+    $("#view").innerHTML = `<p class="note" style="margin:12px">These listings look like packs but couldn't be matched confidently. Add a line to <code>mapping.json</code> in the repo: <code>"shopify-handle": productId</code> (or <code>null</code> to ignore it), and it'll be matched on the next run.</p>` +
+      (rows.length ? `<table><thead><tr><th class="l">Listing</th><th>Price / pack</th><th class="l">Best guesses</th><th class="l">mapping.json line</th></tr></thead><tbody>${rows.map((u) => `
+      <tr><td class="l"><span class="name"><a href="${esc(u.url)}" target="_blank" rel="noopener">${esc(u.title)}</a></span><span class="meta">handle: ${esc(u.handle)}</span></td>
+        <td>${money(u.pricePerPack)}</td>
+        <td class="l"><span class="meta">${u.suggestions.length ? u.suggestions.map((s) => `${esc(s.name)} <span class="chip">id ${s.id}</span>`).join("<br>") : "no close match"}</span></td>
+        <td class="l"><code>"${esc(u.handle)}": ${u.suggestions[0] ? u.suggestions[0].id : "null"},</code></td></tr>`).join("")}</tbody></table>` : `<div class="empty">Everything is matched.</div>`);
+  }
+
+  // ---------- sparkline ----------
+  function trendCell(id, change) {
+    const s = (HIST[id] || []).slice(-30);
+    if (s.length < 2) return `<span class="muted">${change != null ? pct(change) : "building…"}</span>`;
+    const w = 90, h = 24, vals = s.map((x) => x[1]), lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
+    const pts = vals.map((v, i) => `${(i / (vals.length - 1) * (w - 4) + 2).toFixed(1)},${(h - 3 - (v - lo) / span * (h - 6)).toFixed(1)}`).join(" ");
+    const last = pts.split(" ").pop().split(",");
+    return `<span style="display:inline-flex;align-items:center;gap:8px"><svg class="spark" data-id="${id}" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="30-day market trend">
+      <polyline points="${pts}" fill="none" stroke="var(--series-1)" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="${last[0]}" cy="${last[1]}" r="2.5" fill="var(--series-1)"/></svg>${change != null ? `<span class="${change > 0 ? "pos" : change < 0 ? "neg" : "muted"}">${pct(change)}</span>` : ""}</span>`;
+  }
+  function wireSparks() {
+    document.querySelectorAll("svg.spark").forEach((svg) => {
+      const s = (HIST[svg.dataset.id] || []).slice(-30);
+      svg.onmousemove = (e) => {
+        const r = svg.getBoundingClientRect(), i = Math.round(Math.max(0, Math.min(1, (e.clientX - r.left - 2) / (r.width - 4))) * (s.length - 1));
+        showTip(e, `${s[i][0]}<br><b>${money(s[i][1])}</b>`);
+      };
+      svg.onmouseleave = hideTip;
+    });
+  }
+  const tip = $("#tip");
+  function showTip(e, html) { tip.innerHTML = html; tip.style.display = "block";
+    const x = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8); tip.style.left = x + "px"; tip.style.top = (e.clientY + 14) + "px"; }
+  function hideTip() { tip.style.display = "none"; }
+
+  // ---------- detail drawer with history chart ----------
+  function openDetail(id) {
+    const p = packById.get(id); if (!p) return;
+    const mine = (listingByPack.get(id) || [])[0];
+    const s = HIST[id] || [];
+    const buy = p.market ? p.market * S.buyPct / 100 : null, sell = p.market ? p.market * S.sellPct / 100 : null;
+    $("#drawer").innerHTML = `<button class="close" aria-label="Close">×</button>
+      <h2>${esc(p.name)}</h2><div class="muted">${esc(p.set)} · released ${p.published || "?"} · <a href="${esc(p.url)}" target="_blank" rel="noopener">TCGplayer</a>${mine ? ` · <a href="${esc(mine.url)}" target="_blank" rel="noopener">your listing</a>` : ""}</div>
+      <div class="facts">
+        <div class="fact"><div class="l">Market</div><div class="v">${money(p.market)}</div></div>
+        <div class="fact"><div class="l">Lowest listing</div><div class="v">${money(p.low)}</div></div>
+        <div class="fact"><div class="l">Your price / pack</div><div class="v">${mine ? money(mine.pricePerPack) : "—"}</div></div>
+        <div class="fact"><div class="l">Buy at or under (${S.buyPct}%)</div><div class="v">${money(buy)}</div></div>
+        <div class="fact"><div class="l">Sell at (${S.sellPct}%)</div><div class="v">${money(sell)}</div></div>
+        <div class="fact"><div class="l">7d / 30d</div><div class="v" style="font-size:15px">${pct(p.change7)} / ${pct(p.change30)}</div></div>
+      </div>
+      <div class="legend"><span><i class="swatch" style="border-color:var(--series-1)"></i>Market price</span>
+        ${mine ? `<span><i class="swatch" style="border-color:var(--series-2)"></i>Your price</span>` : ""}
+        ${buy ? `<span><i class="swatch dash" style="border-color:var(--ink-2)"></i>Buy-under line</span>` : ""}</div>
+      <div id="chart"></div>
+      ${s.length < 2 ? `<p class="note">Price history builds up one day at a time from the first run.</p>` : ""}`;
+    document.body.classList.add("open");
+    $("#drawer .close").onclick = closeDetail;
+    if (s.length >= 2) drawChart($("#chart"), s, mine ? mine.pricePerPack : null, buy);
+  }
+  function closeDetail() { document.body.classList.remove("open"); hideTip(); }
+  $("#backdrop").onclick = closeDetail;
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDetail(); });
+
+  function drawChart(el, s, mine, buy) {
+    const W = Math.max(320, el.clientWidth || 640), H = 260, m = { t: 12, r: 64, b: 28, l: 48 };
+    const iw = W - m.l - m.r, ih = H - m.t - m.b;
+    const vals = s.map((x) => x[1]).concat([mine, buy].filter((v) => v != null));
+    let lo = Math.min(...vals), hi = Math.max(...vals); const pad = (hi - lo) * 0.12 || 1; lo = Math.max(0, lo - pad); hi += pad;
+    const x = (i) => m.l + (i / (s.length - 1)) * iw, y = (v) => m.t + ih - ((v - lo) / (hi - lo)) * ih;
+    const ticks = 4, grid = [];
+    for (let k = 0; k <= ticks; k++) { const v = lo + (hi - lo) * k / ticks;
+      grid.push(`<line x1="${m.l}" x2="${m.l + iw}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${m.l - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--ink-2)">$${v.toFixed(2)}</text>`); }
+    const xl = [0, Math.floor((s.length - 1) / 2), s.length - 1].map((i, k) =>
+      `<text x="${x(i)}" y="${H - 8}" text-anchor="${["start", "middle", "end"][k]}" font-size="11" fill="var(--ink-2)">${s[i][0].slice(5)}</text>`).join("");
+    const line = s.map((d, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(d[1]).toFixed(1)}`).join("");
+    const ref = (v, color, dash, label) => v == null ? "" : `<line x1="${m.l}" x2="${m.l + iw}" y1="${y(v)}" y2="${y(v)}" stroke="${color}" stroke-width="2" ${dash ? 'stroke-dasharray="5 4"' : ""}/>
+      <text x="${m.l + iw + 6}" y="${y(v) + 4}" font-size="11" fill="var(--ink-2)">${label}</text>`;
+    el.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Market price history">
+      ${grid.join("")}<line x1="${m.l}" x2="${m.l + iw}" y1="${m.t + ih}" y2="${m.t + ih}" stroke="var(--axis)"/>${xl}
+      ${ref(buy, "var(--ink-2)", true, "Buy ≤")}${ref(mine, "var(--series-2)", false, "Yours")}
+      <path d="${line}" fill="none" stroke="var(--series-1)" stroke-width="2" stroke-linejoin="round"/>
+      <text x="${m.l + iw + 6}" y="${y(s[s.length - 1][1]) + 4}" font-size="11" fill="var(--ink)">Market</text>
+      <line id="xh" y1="${m.t}" y2="${m.t + ih}" stroke="var(--axis)" style="display:none"/>
+      <circle id="xd" r="4" fill="var(--series-1)" stroke="var(--surface)" stroke-width="2" style="display:none"/>
+      <rect x="${m.l}" y="${m.t}" width="${iw}" height="${ih}" fill="transparent" id="hit"/></svg>`;
+    const svg = el.querySelector("svg"), xh = svg.querySelector("#xh"), xd = svg.querySelector("#xd");
+    svg.querySelector("#hit").onmousemove = (e) => {
+      const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) * (W / r.width);
+      const i = Math.round(Math.max(0, Math.min(1, (px - m.l) / iw)) * (s.length - 1));
+      xh.setAttribute("x1", x(i)); xh.setAttribute("x2", x(i)); xh.style.display = "";
+      xd.setAttribute("cx", x(i)); xd.setAttribute("cy", y(s[i][1])); xd.style.display = "";
+      showTip(e, `${s[i][0]}<br>Market <b>${money(s[i][1])}</b>${mine != null ? `<br>Yours ${money(mine)}` : ""}`);
+    };
+    svg.querySelector("#hit").onmouseleave = () => { xh.style.display = "none"; xd.style.display = "none"; hideTip(); };
+  }
+
+  // ---------- tabs & search ----------
+  function setTab(t) { state.tab = t; render(); }
+  document.querySelectorAll(".tab").forEach((t) => t.onclick = () => setTab(t.dataset.tab));
+  $("#q").addEventListener("input", (e) => { state.q = e.target.value.trim().toLowerCase(); render(); });
+})();
+</script>
+</body>
+</html>
