@@ -1,0 +1,57 @@
+name: Update pack prices
+
+on:
+  schedule:
+    # 21:30 UTC = 2:30 PM Arizona, after TCGCSV's daily refresh (~20:00 UTC)
+    - cron: "30 21 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Re-pull TCGCSV even if it hasn't changed"
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths: ["site/index.html", "config.json", "mapping.json", "scripts/**"]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: price-board
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Pull prices
+        run: node scripts/update.mjs
+        env:
+          FORCE: ${{ (github.event_name == 'push' || inputs.force) && '1' || '' }}
+
+      - name: Save data to repo (keeps price history)
+        run: |
+          git config user.name "price-bot"
+          git config user.email "price-bot@users.noreply.github.com"
+          git add site/data
+          git diff --cached --quiet || git commit -m "Prices $(date -u +%F)"
+          git push
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
